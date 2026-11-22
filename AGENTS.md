@@ -324,6 +324,9 @@ The `--family` gate in `test_conformance.py` drives each one.
   (`ReachGate`). The salt frees its QPU slot first, and its host work runs on
   the executor of the postprocessor. The reads of every salt go to a record
   on disk, in `qpu-reads` beside the usage database, up to `records_max_gb`.
+  Each admitted lease logs one line, `lease <job id> generator <hex>`, with
+  the serialized generator. `quip_solver_core.lease.Lease(bytes).nonce(index)`
+  rebuilds every nonce of the lease from those bytes.
   [docs/family-postprocess.md](docs/family-postprocess.md) gives the rules.
 - **Refunds.** The refund follows the same rules as the refill of a plain
   job. If the solver goes offline during the lease, the session parks the
