@@ -348,6 +348,8 @@ def admit_lease(
         first=None,
     )
     admitted.first = _first_salt(admitted)
+    # The generator bytes rebuild every nonce of the lease offline: Lease(bytes).nonce(index).
+    logger.info("lease %s generator %s", admitted.job_id.hex(), gen.SerializeToString().hex())
     return admitted
 
 

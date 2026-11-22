@@ -235,6 +235,19 @@ def test_legacy_salts_are_the_canonical_draws():
         assert problem.offset_milli == 0
 
 
+def test_the_logged_generator_rebuilds_the_nonces_of_the_lease(caplog):
+    gen = generator(ring_topology())
+    job = lease_job(gen)
+    with caplog.at_level("INFO", logger="quip_solver_dwave.leases"):
+        admitted = admit(job)
+    match = re.search(r"lease ([0-9a-f]+) generator ([0-9a-f]+)", caplog.text)
+    assert match is not None and match.group(1) == bytes(job.job_id).hex()
+    rebuilt = lease_sdk.Lease(bytes.fromhex(match.group(2)))
+    for index in range(4):
+        problem = admitted.problem(index)
+        assert problem is not None and problem.nonce == bytes(rebuilt.nonce(index))
+
+
 def test_family_salts_are_the_canonical_instances_and_score_with_their_offset():
     topo = zephyr_topology()
     gen = family_generator(topo)
