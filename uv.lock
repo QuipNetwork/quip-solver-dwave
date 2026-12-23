@@ -7,7 +7,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-16T22:43:15.154399165Z"
+exclude-newer = "2026-12-16T22:49:11.89440954Z"
 exclude-newer-span = "P1W"
 
 [options.exclude-newer-package]
@@ -2098,6 +2098,7 @@ version = "0.3.7rc4"
 source = { editable = "." }
 dependencies = [
     { name = "dwave-ocean-sdk" },
+    { name = "orjson" },
     { name = "quip-solver-core" },
 ]
 
@@ -2114,6 +2115,7 @@ requires-dist = [
     { name = "dwave-ocean-sdk", specifier = ">=9.0.0,<10" },
     { name = "hypothesis", marker = "extra == 'dev'" },
     { name = "matplotlib", marker = "extra == 'dev'", specifier = ">=3.9,<4" },
+    { name = "orjson", specifier = ">=3.10" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "pytest-asyncio", marker = "extra == 'dev'" },
     { name = "quip-solver-core", specifier = "==0.0.18" },
