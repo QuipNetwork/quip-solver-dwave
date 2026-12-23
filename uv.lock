@@ -7,7 +7,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-16T15:48:25.241793413Z"
+exclude-newer = "2026-12-16T22:39:27.807937155Z"
 exclude-newer-span = "P1W"
 
 [options.exclude-newer-package]
@@ -2079,17 +2079,17 @@ wheels = [
 
 [[package]]
 name = "quip-solver-core"
-version = "0.0.18rc2"
+version = "0.0.18"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "grpcio" },
     { name = "protobuf" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/95/b6/8febce841945bc14333a7e20108e00cbcb2f165c016a223b119f3df96123/quip_solver_core-0.0.18rc2.tar.gz", hash = "sha256:582fb2c372209b0e5387f97b94447fe00a72594fb910c14d3a326967530adcbf", size = 938473, upload-time = "2026-11-30T00:57:37.871Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/64/bc/fdc8b71610431e77729680a97da36976f1fd24cea11d2b645242b75b56d6/quip_solver_core-0.0.18.tar.gz", hash = "sha256:8993fc996a52c201972ad8631bd6aa02aae74ff690d8193b2ed8499ba4bbd908", size = 938262, upload-time = "2026-12-23T15:59:42.385Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/7f/e6/2e67ed268cfb8add190a6b2207746b1aca0cffef3d5142ee921241216dc0/quip_solver_core-0.0.18rc2-cp311-abi3-macosx_11_0_arm64.whl", hash = "sha256:5769b3276a489b796e0670759661f478629eee943be631e7679ba08614d4842f", size = 624235, upload-time = "2026-11-30T00:57:34.537Z" },
-    { url = "https://files.pythonhosted.org/packages/ee/67/b58d36a3897b869f42c860cde1d4647d2ea96ea39e3db8878a5b4c355bfb/quip_solver_core-0.0.18rc2-cp311-abi3-manylinux_2_34_aarch64.whl", hash = "sha256:51a49c8790b142335616212c53ad3f324fbc705bb76de9543e64c389d8341b75", size = 679511, upload-time = "2026-11-30T00:57:35.604Z" },
-    { url = "https://files.pythonhosted.org/packages/af/cb/4fa55e5e3e17652db34b9f54e4030c12d9e77638c76e0d5f6f2707879fff/quip_solver_core-0.0.18rc2-cp311-abi3-manylinux_2_34_x86_64.whl", hash = "sha256:1db3bafe49d12f1b5a1de05ec9c24107936f26197c4b053ba4a87be422f10abd", size = 707686, upload-time = "2026-11-30T00:57:36.655Z" },
+    { url = "https://files.pythonhosted.org/packages/7c/1a/c50a2fc4e0b197f24e5c540bd45e9cc66445a51209360a421b6b2b8c9357/quip_solver_core-0.0.18-cp311-abi3-macosx_11_0_arm64.whl", hash = "sha256:c473d88377291b1a38d67fcfc5c5681a9aa86002fbd0f874401db0c0c30a6aa7", size = 627262, upload-time = "2026-12-23T15:59:30.087Z" },
+    { url = "https://files.pythonhosted.org/packages/ba/47/6f1a1f7dbaf5a683777de685aae309614ed468e80bf851b0513ed43263e6/quip_solver_core-0.0.18-cp311-abi3-manylinux_2_34_aarch64.whl", hash = "sha256:64918243227194c72d581e0c2df49826ce107b1fc3e962727c5c755f5477db5b", size = 679442, upload-time = "2026-12-23T15:59:34.311Z" },
+    { url = "https://files.pythonhosted.org/packages/ef/8b/9192cea5c06ec541cb66f877d0027844140edc5495665116c3a48ca07a0e/quip_solver_core-0.0.18-cp311-abi3-manylinux_2_34_x86_64.whl", hash = "sha256:6c0a9ebba4a52477c7c30d8bdb388f3fc356c7326aa83e29e4c8cda5799dc097", size = 707546, upload-time = "2026-12-23T15:59:38.617Z" },
 ]
 
 [[package]]
@@ -2116,7 +2116,7 @@ requires-dist = [
     { name = "matplotlib", marker = "extra == 'dev'", specifier = ">=3.9,<4" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "pytest-asyncio", marker = "extra == 'dev'" },
-    { name = "quip-solver-core", specifier = "==0.0.18rc2" },
+    { name = "quip-solver-core", specifier = "==0.0.18" },
 ]
 provides-extras = ["dev"]
 
