@@ -45,11 +45,14 @@ def test_capabilities_message_matches_advertised_caps():
     assert caps.backend == BACKEND == miner_pb2.BACKEND_DWAVE_QPU
     assert caps.algorithm == ALGORITHM == miner_pb2.ALGORITHM_QUANTUM_ANNEAL
     assert caps.solver_id == SOLVER_ID == "quip-solver-dwave"
-    assert list(caps.supported_kinds) == [miner_pb2.ISING_SAMPLE, miner_pb2.ISING_GENERATE]
+    assert list(caps.supported_kinds) == [
+        miner_pb2.ISING_SAMPLE,
+        miner_pb2.ISING_GENERATE,
+    ]
     assert caps.max_nodes == MAX_NODES
     assert caps.max_edges == MAX_EDGES
     assert list(caps.features) == list(FEATURES)
-    assert caps.protocol_version == 2
+    assert caps.protocol_version == 3
     assert caps.stream_width == 1
     # Every encoding the decoder accepts, I32 (the canonical milli form) first.
     assert list(caps.encodings) == [
@@ -66,13 +69,15 @@ def test_capabilities_message_matches_advertised_caps():
         miner_pb2.GENERATOR_ALGORITHM_BLAKE3_CHACHA8_V1,
         miner_pb2.GENERATOR_ALGORITHM_FAMILY_CHACHA8_V1,
     ]
-    assert [(f.family_id, list(f.revisions), list(f.params_digests)) for f in caps.generated_families] == [
-        (family_id, [revision], []) for family_id, revision in families.supported()
-    ]
+    assert [
+        (f.family_id, list(f.revisions), list(f.params_digests))
+        for f in caps.generated_families
+    ] == [(family_id, [revision], []) for family_id, revision in families.supported()]
     # Explicit jobs of the same revision, advertised apart from generation.
-    assert [(f.family_id, list(f.revisions), list(f.params_digests)) for f in caps.accepted_families] == [
-        ("quip/twisted-ice-dimer", [1], [])
-    ]
+    assert [
+        (f.family_id, list(f.revisions), list(f.params_digests))
+        for f in caps.accepted_families
+    ] == [("quip/twisted-ice-dimer", [1], [])]
 
 
 # First 8 bytes of a longer job id, matching the observed CPU miner line.
@@ -180,7 +185,9 @@ def test_spending_the_allotment_mid_qblock_logs_the_spend_and_the_reset(caplog):
     from quip_solver_dwave.session_loop import _log_allotment_spent
 
     caplog.set_level(logging.DEBUG)
-    _log_allotment_spent(_decision(-2000.0, until_s=300.0, spent_s=3000.0, budget_s=3000.0))
+    _log_allotment_spent(
+        _decision(-2000.0, until_s=300.0, spent_s=3000.0, budget_s=3000.0)
+    )
     assert "period allotment spent mid-qblock" in caplog.text
     assert "3000s of 3000s" in caplog.text
     assert "after the reset in 5m 0s" in caplog.text
@@ -243,10 +250,11 @@ def test_configure_estimates_the_wait_when_spend_is_past_the_line(caplog):
     assert "following qblock boundary" in caplog.text
 
 
-@pytest.mark.parametrize("version", [0, 1, 3])
+@pytest.mark.parametrize("version", [0, 1, 2, 4])
 def test_a_welcome_for_another_protocol_is_fatal(monkeypatch, tmp_path, version):
-    # The SDK's check_welcome decides: this miner speaks exactly protocol 2.
-    from quip_solver_dwave import EXIT_INTERNAL_FATAL
+    # The SDK's check_welcome decides: this miner speaks exactly protocol 3,
+    # and SPEC §3 requires Fatal(64) and exit 64 on a version mismatch.
+    from quip_solver_dwave import EXIT_CONFIG_INVALID
     from quip_solver_dwave.tests.test_solver_offline import FlakySampler, _run
 
     def script(sent):
@@ -255,9 +263,142 @@ def test_a_welcome_for_another_protocol_is_fatal(monkeypatch, tmp_path, version)
     codes: list = []
     sent = _run(monkeypatch, FlakySampler(0), str(tmp_path / "u.db"), script, codes)
 
-    assert codes == [EXIT_INTERNAL_FATAL]
+    assert codes == [EXIT_CONFIG_INVALID]
     fatals = [m.fatal for m in sent if m.WhichOneof("msg") == "fatal"]
-    assert [f.reason for f in fatals] == ["bad welcome protocol_version"]
+    assert [(f.exit_code, f.reason) for f in fatals] == [
+        (EXIT_CONFIG_INVALID, "bad welcome protocol_version")
+    ]
+
+
+@pytest.mark.parametrize(
+    "configure",
+    [
+        miner_pb2.Configure(
+            beta_range=miner_pb2.BetaRange(hot=4.0, cold=0.5),
+        ),
+        miner_pb2.Configure(
+            beta_range=miner_pb2.BetaRange(hot=0.0, cold=4.0),
+        ),
+        miner_pb2.Configure(
+            beta_range=miner_pb2.BetaRange(hot=-1.0, cold=4.0),
+        ),
+        miner_pb2.Configure(
+            beta_range=miner_pb2.BetaRange(hot=float("nan"), cold=4.0),
+        ),
+        miner_pb2.Configure(
+            beta_range=miner_pb2.BetaRange(hot=0.5, cold=float("inf")),
+        ),
+        miner_pb2.Configure(
+            beta_schedule=miner_pb2.BETA_SCHEDULE_LINEAR,
+        ),
+        miner_pb2.Configure(
+            beta_schedule=99,  # type: ignore[arg-type]
+        ),
+    ],
+    ids=[
+        "reversed-range",
+        "zero-hot",
+        "negative-hot",
+        "nan-hot",
+        "inf-cold",
+        "linear-unlisted",
+        "unknown-schedule",
+    ],
+)
+def test_bad_configure_beta_ladder_is_fatal_without_ready(
+    monkeypatch, tmp_path, configure
+):
+    # SPEC §3 & bad_configure_conformant: an invalid Configure beta ladder
+    # sends Fatal(64), exits 64, and never sends Ready or JobRequest.
+    from quip_solver_dwave import EXIT_CONFIG_INVALID
+    from quip_solver_dwave.tests.test_solver_offline import FlakySampler, _run
+
+    def script(sent):
+        yield miner_pb2.CoordMsg(welcome=miner_pb2.Welcome(protocol_version=3))
+        yield miner_pb2.CoordMsg(configure=configure)
+
+    codes: list = []
+    sent = _run(monkeypatch, FlakySampler(0), str(tmp_path / "u.db"), script, codes)
+
+    assert codes == [EXIT_CONFIG_INVALID]
+    kinds = [m.WhichOneof("msg") for m in sent]
+    assert "ready" not in kinds
+    assert "job_request" not in kinds
+    fatals = [m.fatal for m in sent if m.WhichOneof("msg") == "fatal"]
+    assert [f.exit_code for f in fatals] == [EXIT_CONFIG_INVALID]
+
+
+def test_later_configure_sends_no_second_ready_or_credits(monkeypatch, tmp_path):
+    # SPEC §3 (version 3): a later Configure resets beta ladder defaults and
+    # changes nothing else — no second Ready, no second JobRequest, and the
+    # first Configure's queue_depth / backend_toml stay in effect.
+    from quip_solver_dwave import EXIT_CLEAN
+    from quip_solver_dwave.ocean import OceanSampler
+    from quip_solver_dwave.tests.test_solver_offline import _run, _wait_for
+
+    sampler = OceanSampler(mock=True)
+
+    def script(sent):
+        yield miner_pb2.CoordMsg(welcome=miner_pb2.Welcome(protocol_version=3))
+        yield miner_pb2.CoordMsg(
+            configure=miner_pb2.Configure(queue_depth=2, idle_timeout_s=300)
+        )
+        _wait_for(sent, "job_request", 1)
+        # Later Configure with a valid range and a different queue_depth: must
+        # NOT send Ready or another JobRequest.
+        yield miner_pb2.CoordMsg(
+            configure=miner_pb2.Configure(
+                queue_depth=5,
+                beta_range=miner_pb2.BetaRange(hot=0.5, cold=4.0),
+                beta_schedule=miner_pb2.BETA_SCHEDULE_GEOMETRIC,
+            )
+        )
+        # Another later Configure clearing the range.
+        yield miner_pb2.CoordMsg(configure=miner_pb2.Configure())
+        yield miner_pb2.CoordMsg(ping=miner_pb2.Ping())
+        _wait_for(sent, "status", 1)
+        yield miner_pb2.CoordMsg(shutdown=miner_pb2.Shutdown(grace_ms=100))
+
+    codes: list = []
+    sent = _run(monkeypatch, sampler, str(tmp_path / "u.db"), script, codes)
+    sampler.close()
+
+    assert codes == [EXIT_CLEAN]
+    assert sum(1 for m in sent if m.WhichOneof("msg") == "ready") == 1
+    grants = [
+        m.job_request.credits for m in sent if m.WhichOneof("msg") == "job_request"
+    ]
+    assert grants == [2]
+
+
+def test_invalid_later_configure_ends_session_with_fatal(monkeypatch, tmp_path):
+    # SPEC §3: a ladder that is not valid ends the session on a later Configure
+    # in the same way as on the first (Fatal + exit 64).
+    from quip_solver_dwave import EXIT_CONFIG_INVALID
+    from quip_solver_dwave.ocean import OceanSampler
+    from quip_solver_dwave.tests.test_solver_offline import _run, _wait_for
+
+    sampler = OceanSampler(mock=True)
+
+    def script(sent):
+        yield miner_pb2.CoordMsg(welcome=miner_pb2.Welcome(protocol_version=3))
+        yield miner_pb2.CoordMsg(
+            configure=miner_pb2.Configure(queue_depth=1, idle_timeout_s=300)
+        )
+        _wait_for(sent, "ready", 1)
+        yield miner_pb2.CoordMsg(
+            configure=miner_pb2.Configure(
+                beta_range=miner_pb2.BetaRange(hot=4.0, cold=0.5)
+            )
+        )
+
+    codes: list = []
+    sent = _run(monkeypatch, sampler, str(tmp_path / "u.db"), script, codes)
+    sampler.close()
+
+    assert codes == [EXIT_CONFIG_INVALID]
+    fatals = [m.fatal for m in sent if m.WhichOneof("msg") == "fatal"]
+    assert [f.exit_code for f in fatals] == [EXIT_CONFIG_INVALID]
 
 
 def test_get_capabilities_repeats_the_hello_capabilities(monkeypatch, tmp_path):
@@ -276,7 +417,7 @@ def test_get_capabilities_repeats_the_hello_capabilities(monkeypatch, tmp_path):
     sampler = OceanSampler(mock=True)
 
     def script(sent):
-        yield miner_pb2.CoordMsg(welcome=miner_pb2.Welcome(protocol_version=2))
+        yield miner_pb2.CoordMsg(welcome=miner_pb2.Welcome(protocol_version=3))
         yield _configure(str(tmp_path / "u.db"))
         yield _topology()
         yield miner_pb2.CoordMsg(get_capabilities=miner_pb2.GetCapabilities())
@@ -290,3 +431,100 @@ def test_get_capabilities_repeats_the_hello_capabilities(monkeypatch, tmp_path):
     hello = next(m.hello for m in sent if m.WhichOneof("msg") == "hello")
     reply = next(m.capabilities for m in sent if m.WhichOneof("msg") == "capabilities")
     assert reply == hello.capabilities == capabilities_message()
+
+
+def _drive_subprocess_uds(script_msgs):
+    """Run ``python -m quip_solver_dwave --mock`` against a real UDS gRPC server."""
+    import os
+    import subprocess
+    import sys
+    import tempfile
+    from concurrent.futures import ThreadPoolExecutor
+
+    import grpc
+    from quip_solver_core import miner_pb2_grpc
+
+    observed: list[miner_pb2.MinerMsg] = []
+
+    class _Coord(miner_pb2_grpc.MinerServiceServicer):
+        def Session(self, request_iterator, context):
+            requests = iter(request_iterator)
+            hello = next(requests, None)
+            if hello is not None:
+                observed.append(hello)
+            for msg in script_msgs:
+                yield msg
+            for msg in requests:
+                observed.append(msg)
+
+    # macOS caps a socket path at 104 bytes, and pytest's tmp_path there is
+    # longer, so the socket lives in a short directory under /tmp.
+    with tempfile.TemporaryDirectory(prefix="qd-", dir="/tmp") as short_dir:
+        sock = os.path.join(short_dir, "coord.sock")
+        server = grpc.server(ThreadPoolExecutor(max_workers=2))
+        miner_pb2_grpc.add_MinerServiceServicer_to_server(_Coord(), server)
+        server.add_insecure_port(f"unix://{sock}")
+        server.start()
+        try:
+            env = os.environ.copy()
+            env["QUIP_SESSION_TOKEN"] = "test-token"
+            env["QUIP_DWAVE_MOCK"] = "1"
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "quip_solver_dwave",
+                    "--mock",
+                    "--quip-coordinator",
+                    f"unix://{sock}",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=15,
+                env=env,
+            )
+        finally:
+            server.stop(grace=1)
+    return proc.returncode, observed
+
+
+def test_subprocess_bad_welcome_sends_fatal_and_exits_64():
+    # End-to-end mirror of drive_miner_bad_welcome: a version 2 Welcome ends
+    # with Fatal(64) on the wire and process exit 64.
+    from quip_solver_dwave import EXIT_CONFIG_INVALID
+
+    code, observed = _drive_subprocess_uds(
+        [miner_pb2.CoordMsg(welcome=miner_pb2.Welcome(protocol_version=2))],
+    )
+    assert code == EXIT_CONFIG_INVALID
+    kinds = [m.WhichOneof("msg") for m in observed]
+    assert kinds[0] == "hello"
+    assert "ready" not in kinds
+    fatals = [m.fatal for m in observed if m.WhichOneof("msg") == "fatal"]
+    assert len(fatals) == 1 and fatals[0].exit_code == EXIT_CONFIG_INVALID
+
+
+def test_subprocess_bad_configure_sends_fatal_without_ready_and_exits_64():
+    # End-to-end mirror of drive_miner_bad_configure: a reversed beta_range on
+    # Configure ends with Fatal(64) on the wire, no Ready, and process exit 64.
+    from quip_solver_dwave import EXIT_CONFIG_INVALID
+
+    code, observed = _drive_subprocess_uds(
+        [
+            miner_pb2.CoordMsg(welcome=miner_pb2.Welcome(protocol_version=3)),
+            miner_pb2.CoordMsg(
+                configure=miner_pb2.Configure(
+                    queue_depth=3,
+                    idle_timeout_s=300,
+                    beta_range=miner_pb2.BetaRange(hot=4.0, cold=0.5),
+                )
+            ),
+        ],
+    )
+    assert code == EXIT_CONFIG_INVALID
+    kinds = [m.WhichOneof("msg") for m in observed]
+    assert kinds[0] == "hello"
+    assert "ready" not in kinds
+    assert "job_request" not in kinds
+    fatals = [m.fatal for m in observed if m.WhichOneof("msg") == "fatal"]
+    assert len(fatals) == 1 and fatals[0].exit_code == EXIT_CONFIG_INVALID

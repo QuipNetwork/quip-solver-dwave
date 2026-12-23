@@ -3,7 +3,7 @@ from google.protobuf.internal import enum_type_wrapper as _enum_type_wrapper
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
 from collections.abc import Iterable as _Iterable, Mapping as _Mapping
-from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
+from typing import Any as _Any, ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 
 DESCRIPTOR: _descriptor.FileDescriptor
 
@@ -73,6 +73,7 @@ class JobKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     ISING_SAMPLE: _ClassVar[JobKind]
     GATE_CIRCUIT: _ClassVar[JobKind]
     ISING_GENERATE: _ClassVar[JobKind]
+    IQM_SAMPLE: _ClassVar[JobKind]
 
 class RejectReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -88,6 +89,27 @@ class RejectReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     TARGET_MISSING: _ClassVar[RejectReason]
     FAMILY_UNSUPPORTED: _ClassVar[RejectReason]
     NO_SOLUTION: _ClassVar[RejectReason]
+
+class BetaSchedule(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    BETA_SCHEDULE_UNSPECIFIED: _ClassVar[BetaSchedule]
+    BETA_SCHEDULE_GEOMETRIC: _ClassVar[BetaSchedule]
+    BETA_SCHEDULE_LINEAR: _ClassVar[BetaSchedule]
+
+class OptionType(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    OPTION_TYPE_UNSPECIFIED: _ClassVar[OptionType]
+    OPTION_TYPE_BOOL: _ClassVar[OptionType]
+    OPTION_TYPE_INT: _ClassVar[OptionType]
+    OPTION_TYPE_NUMBER: _ClassVar[OptionType]
+    OPTION_TYPE_STRING: _ClassVar[OptionType]
+
+class CalibrateOutcome(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    CALIBRATE_OUTCOME_UNSPECIFIED: _ClassVar[CalibrateOutcome]
+    CALIBRATE_OUTCOME_DONE: _ClassVar[CalibrateOutcome]
+    CALIBRATE_OUTCOME_FAILED: _ClassVar[CalibrateOutcome]
+    CALIBRATE_OUTCOME_DEADLINE_PASSED: _ClassVar[CalibrateOutcome]
 BACKEND_UNSPECIFIED: Backend
 BACKEND_CPU: Backend
 BACKEND_CUDA: Backend
@@ -140,6 +162,7 @@ JOB_KIND_UNSPECIFIED: JobKind
 ISING_SAMPLE: JobKind
 GATE_CIRCUIT: JobKind
 ISING_GENERATE: JobKind
+IQM_SAMPLE: JobKind
 REJECT_REASON_UNSPECIFIED: RejectReason
 UNSUPPORTED_KIND: RejectReason
 TOO_LARGE: RejectReason
@@ -152,9 +175,21 @@ TOPOLOGY_MISSING: RejectReason
 TARGET_MISSING: RejectReason
 FAMILY_UNSUPPORTED: RejectReason
 NO_SOLUTION: RejectReason
+BETA_SCHEDULE_UNSPECIFIED: BetaSchedule
+BETA_SCHEDULE_GEOMETRIC: BetaSchedule
+BETA_SCHEDULE_LINEAR: BetaSchedule
+OPTION_TYPE_UNSPECIFIED: OptionType
+OPTION_TYPE_BOOL: OptionType
+OPTION_TYPE_INT: OptionType
+OPTION_TYPE_NUMBER: OptionType
+OPTION_TYPE_STRING: OptionType
+CALIBRATE_OUTCOME_UNSPECIFIED: CalibrateOutcome
+CALIBRATE_OUTCOME_DONE: CalibrateOutcome
+CALIBRATE_OUTCOME_FAILED: CalibrateOutcome
+CALIBRATE_OUTCOME_DEADLINE_PASSED: CalibrateOutcome
 
 class MinerMsg(_message.Message):
-    __slots__ = ("hello", "ready", "job_request", "result", "reject", "status", "fatal", "capabilities", "lease_done")
+    __slots__ = ("hello", "ready", "job_request", "result", "reject", "status", "fatal", "capabilities", "lease_done", "calibrate_done")
     HELLO_FIELD_NUMBER: _ClassVar[int]
     READY_FIELD_NUMBER: _ClassVar[int]
     JOB_REQUEST_FIELD_NUMBER: _ClassVar[int]
@@ -164,6 +199,7 @@ class MinerMsg(_message.Message):
     FATAL_FIELD_NUMBER: _ClassVar[int]
     CAPABILITIES_FIELD_NUMBER: _ClassVar[int]
     LEASE_DONE_FIELD_NUMBER: _ClassVar[int]
+    CALIBRATE_DONE_FIELD_NUMBER: _ClassVar[int]
     hello: Hello
     ready: Ready
     job_request: JobRequest
@@ -173,10 +209,11 @@ class MinerMsg(_message.Message):
     fatal: Fatal
     capabilities: Capabilities
     lease_done: LeaseDone
-    def __init__(self, hello: _Optional[_Union[Hello, _Mapping]] = ..., ready: _Optional[_Union[Ready, _Mapping]] = ..., job_request: _Optional[_Union[JobRequest, _Mapping]] = ..., result: _Optional[_Union[Result, _Mapping]] = ..., reject: _Optional[_Union[Reject, _Mapping]] = ..., status: _Optional[_Union[Status, _Mapping]] = ..., fatal: _Optional[_Union[Fatal, _Mapping]] = ..., capabilities: _Optional[_Union[Capabilities, _Mapping]] = ..., lease_done: _Optional[_Union[LeaseDone, _Mapping]] = ...) -> None: ...
+    calibrate_done: CalibrateDone
+    def __init__(self, hello: _Optional[_Union[Hello, _Mapping[_Any, _Any]]] = ..., ready: _Optional[_Union[Ready, _Mapping[_Any, _Any]]] = ..., job_request: _Optional[_Union[JobRequest, _Mapping[_Any, _Any]]] = ..., result: _Optional[_Union[Result, _Mapping[_Any, _Any]]] = ..., reject: _Optional[_Union[Reject, _Mapping[_Any, _Any]]] = ..., status: _Optional[_Union[Status, _Mapping[_Any, _Any]]] = ..., fatal: _Optional[_Union[Fatal, _Mapping[_Any, _Any]]] = ..., capabilities: _Optional[_Union[Capabilities, _Mapping[_Any, _Any]]] = ..., lease_done: _Optional[_Union[LeaseDone, _Mapping[_Any, _Any]]] = ..., calibrate_done: _Optional[_Union[CalibrateDone, _Mapping[_Any, _Any]]] = ...) -> None: ...
 
 class CoordMsg(_message.Message):
-    __slots__ = ("welcome", "configure", "topology", "job", "cancel", "ping", "shutdown", "set_target", "get_capabilities")
+    __slots__ = ("welcome", "configure", "topology", "job", "cancel", "ping", "shutdown", "set_target", "get_capabilities", "calibrate")
     WELCOME_FIELD_NUMBER: _ClassVar[int]
     CONFIGURE_FIELD_NUMBER: _ClassVar[int]
     TOPOLOGY_FIELD_NUMBER: _ClassVar[int]
@@ -186,6 +223,7 @@ class CoordMsg(_message.Message):
     SHUTDOWN_FIELD_NUMBER: _ClassVar[int]
     SET_TARGET_FIELD_NUMBER: _ClassVar[int]
     GET_CAPABILITIES_FIELD_NUMBER: _ClassVar[int]
+    CALIBRATE_FIELD_NUMBER: _ClassVar[int]
     welcome: Welcome
     configure: Configure
     topology: Topology
@@ -195,7 +233,8 @@ class CoordMsg(_message.Message):
     shutdown: Shutdown
     set_target: SetTarget
     get_capabilities: GetCapabilities
-    def __init__(self, welcome: _Optional[_Union[Welcome, _Mapping]] = ..., configure: _Optional[_Union[Configure, _Mapping]] = ..., topology: _Optional[_Union[Topology, _Mapping]] = ..., job: _Optional[_Union[Job, _Mapping]] = ..., cancel: _Optional[_Union[Cancel, _Mapping]] = ..., ping: _Optional[_Union[Ping, _Mapping]] = ..., shutdown: _Optional[_Union[Shutdown, _Mapping]] = ..., set_target: _Optional[_Union[SetTarget, _Mapping]] = ..., get_capabilities: _Optional[_Union[GetCapabilities, _Mapping]] = ...) -> None: ...
+    calibrate: Calibrate
+    def __init__(self, welcome: _Optional[_Union[Welcome, _Mapping[_Any, _Any]]] = ..., configure: _Optional[_Union[Configure, _Mapping[_Any, _Any]]] = ..., topology: _Optional[_Union[Topology, _Mapping[_Any, _Any]]] = ..., job: _Optional[_Union[Job, _Mapping[_Any, _Any]]] = ..., cancel: _Optional[_Union[Cancel, _Mapping[_Any, _Any]]] = ..., ping: _Optional[_Union[Ping, _Mapping[_Any, _Any]]] = ..., shutdown: _Optional[_Union[Shutdown, _Mapping[_Any, _Any]]] = ..., set_target: _Optional[_Union[SetTarget, _Mapping[_Any, _Any]]] = ..., get_capabilities: _Optional[_Union[GetCapabilities, _Mapping[_Any, _Any]]] = ..., calibrate: _Optional[_Union[Calibrate, _Mapping[_Any, _Any]]] = ...) -> None: ...
 
 class Hello(_message.Message):
     __slots__ = ("miner_id", "session_token", "capabilities")
@@ -205,7 +244,7 @@ class Hello(_message.Message):
     miner_id: str
     session_token: str
     capabilities: Capabilities
-    def __init__(self, miner_id: _Optional[str] = ..., session_token: _Optional[str] = ..., capabilities: _Optional[_Union[Capabilities, _Mapping]] = ...) -> None: ...
+    def __init__(self, miner_id: _Optional[str] = ..., session_token: _Optional[str] = ..., capabilities: _Optional[_Union[Capabilities, _Mapping[_Any, _Any]]] = ...) -> None: ...
 
 class Welcome(_message.Message):
     __slots__ = ("protocol_version",)
@@ -214,18 +253,30 @@ class Welcome(_message.Message):
     def __init__(self, protocol_version: _Optional[int] = ...) -> None: ...
 
 class Configure(_message.Message):
-    __slots__ = ("queue_depth", "idle_timeout_s", "heartbeat_s", "reconnect_window_s", "backend_toml")
+    __slots__ = ("queue_depth", "idle_timeout_s", "heartbeat_s", "reconnect_window_s", "backend_toml", "beta_range", "beta_schedule")
     QUEUE_DEPTH_FIELD_NUMBER: _ClassVar[int]
     IDLE_TIMEOUT_S_FIELD_NUMBER: _ClassVar[int]
     HEARTBEAT_S_FIELD_NUMBER: _ClassVar[int]
     RECONNECT_WINDOW_S_FIELD_NUMBER: _ClassVar[int]
     BACKEND_TOML_FIELD_NUMBER: _ClassVar[int]
+    BETA_RANGE_FIELD_NUMBER: _ClassVar[int]
+    BETA_SCHEDULE_FIELD_NUMBER: _ClassVar[int]
     queue_depth: int
     idle_timeout_s: int
     heartbeat_s: int
     reconnect_window_s: int
     backend_toml: str
-    def __init__(self, queue_depth: _Optional[int] = ..., idle_timeout_s: _Optional[int] = ..., heartbeat_s: _Optional[int] = ..., reconnect_window_s: _Optional[int] = ..., backend_toml: _Optional[str] = ...) -> None: ...
+    beta_range: BetaRange
+    beta_schedule: BetaSchedule
+    def __init__(self, queue_depth: _Optional[int] = ..., idle_timeout_s: _Optional[int] = ..., heartbeat_s: _Optional[int] = ..., reconnect_window_s: _Optional[int] = ..., backend_toml: _Optional[str] = ..., beta_range: _Optional[_Union[BetaRange, _Mapping[_Any, _Any]]] = ..., beta_schedule: _Optional[_Union[BetaSchedule, str]] = ...) -> None: ...
+
+class BetaRange(_message.Message):
+    __slots__ = ("hot", "cold")
+    HOT_FIELD_NUMBER: _ClassVar[int]
+    COLD_FIELD_NUMBER: _ClassVar[int]
+    hot: float
+    cold: float
+    def __init__(self, hot: _Optional[float] = ..., cold: _Optional[float] = ...) -> None: ...
 
 class Ready(_message.Message):
     __slots__ = ()
@@ -243,7 +294,7 @@ class Topology(_message.Message):
     edges: EdgeList
     allowed_h_milli: _containers.RepeatedScalarFieldContainer[int]
     allowed_j_milli: _containers.RepeatedScalarFieldContainer[int]
-    def __init__(self, hash: _Optional[bytes] = ..., nodes: _Optional[_Iterable[int]] = ..., edges: _Optional[_Union[EdgeList, _Mapping]] = ..., allowed_h_milli: _Optional[_Iterable[int]] = ..., allowed_j_milli: _Optional[_Iterable[int]] = ...) -> None: ...
+    def __init__(self, hash: _Optional[bytes] = ..., nodes: _Optional[_Iterable[int]] = ..., edges: _Optional[_Union[EdgeList, _Mapping[_Any, _Any]]] = ..., allowed_h_milli: _Optional[_Iterable[int]] = ..., allowed_j_milli: _Optional[_Iterable[int]] = ...) -> None: ...
 
 class SetTarget(_message.Message):
     __slots__ = ("max_energy_milli", "min_solutions", "min_diversity_milli", "num_reads", "num_sweeps", "anneal_time_us", "max_proof_solutions")
@@ -272,7 +323,7 @@ class EdgeList(_message.Message):
     def __init__(self, u: _Optional[_Iterable[int]] = ..., v: _Optional[_Iterable[int]] = ...) -> None: ...
 
 class IsingProblem(_message.Message):
-    __slots__ = ("topology_hash", "edges", "encoding", "scale", "h", "j", "family", "num_reads", "num_sweeps", "anneal_time_us", "initial_spins", "start_beta_milli", "reversal_s_milli", "reversal_pause_us")
+    __slots__ = ("topology_hash", "edges", "encoding", "scale", "h", "j", "family", "num_reads", "num_sweeps", "anneal_time_us", "initial_spins", "start_beta_milli", "reversal_s_milli", "reversal_pause_us", "beta_range", "beta_schedule")
     TOPOLOGY_HASH_FIELD_NUMBER: _ClassVar[int]
     EDGES_FIELD_NUMBER: _ClassVar[int]
     ENCODING_FIELD_NUMBER: _ClassVar[int]
@@ -287,6 +338,8 @@ class IsingProblem(_message.Message):
     START_BETA_MILLI_FIELD_NUMBER: _ClassVar[int]
     REVERSAL_S_MILLI_FIELD_NUMBER: _ClassVar[int]
     REVERSAL_PAUSE_US_FIELD_NUMBER: _ClassVar[int]
+    BETA_RANGE_FIELD_NUMBER: _ClassVar[int]
+    BETA_SCHEDULE_FIELD_NUMBER: _ClassVar[int]
     topology_hash: bytes
     edges: EdgeList
     encoding: CoefficientEncoding
@@ -301,7 +354,29 @@ class IsingProblem(_message.Message):
     start_beta_milli: int
     reversal_s_milli: int
     reversal_pause_us: int
-    def __init__(self, topology_hash: _Optional[bytes] = ..., edges: _Optional[_Union[EdgeList, _Mapping]] = ..., encoding: _Optional[_Union[CoefficientEncoding, str]] = ..., scale: _Optional[int] = ..., h: _Optional[bytes] = ..., j: _Optional[bytes] = ..., family: _Optional[_Union[FamilyBinding, _Mapping]] = ..., num_reads: _Optional[int] = ..., num_sweeps: _Optional[int] = ..., anneal_time_us: _Optional[int] = ..., initial_spins: _Optional[_Iterable[bytes]] = ..., start_beta_milli: _Optional[int] = ..., reversal_s_milli: _Optional[int] = ..., reversal_pause_us: _Optional[int] = ...) -> None: ...
+    beta_range: BetaRange
+    beta_schedule: BetaSchedule
+    def __init__(self, topology_hash: _Optional[bytes] = ..., edges: _Optional[_Union[EdgeList, _Mapping[_Any, _Any]]] = ..., encoding: _Optional[_Union[CoefficientEncoding, str]] = ..., scale: _Optional[int] = ..., h: _Optional[bytes] = ..., j: _Optional[bytes] = ..., family: _Optional[_Union[FamilyBinding, _Mapping[_Any, _Any]]] = ..., num_reads: _Optional[int] = ..., num_sweeps: _Optional[int] = ..., anneal_time_us: _Optional[int] = ..., initial_spins: _Optional[_Iterable[bytes]] = ..., start_beta_milli: _Optional[int] = ..., reversal_s_milli: _Optional[int] = ..., reversal_pause_us: _Optional[int] = ..., beta_range: _Optional[_Union[BetaRange, _Mapping[_Any, _Any]]] = ..., beta_schedule: _Optional[_Union[BetaSchedule, str]] = ...) -> None: ...
+
+class IqmProblem(_message.Message):
+    __slots__ = ("edges", "upper_bounds", "encoding", "scale", "h", "j", "num_reads", "num_sweeps")
+    EDGES_FIELD_NUMBER: _ClassVar[int]
+    UPPER_BOUNDS_FIELD_NUMBER: _ClassVar[int]
+    ENCODING_FIELD_NUMBER: _ClassVar[int]
+    SCALE_FIELD_NUMBER: _ClassVar[int]
+    H_FIELD_NUMBER: _ClassVar[int]
+    J_FIELD_NUMBER: _ClassVar[int]
+    NUM_READS_FIELD_NUMBER: _ClassVar[int]
+    NUM_SWEEPS_FIELD_NUMBER: _ClassVar[int]
+    edges: EdgeList
+    upper_bounds: _containers.RepeatedScalarFieldContainer[int]
+    encoding: CoefficientEncoding
+    scale: int
+    h: bytes
+    j: bytes
+    num_reads: int
+    num_sweeps: int
+    def __init__(self, edges: _Optional[_Union[EdgeList, _Mapping[_Any, _Any]]] = ..., upper_bounds: _Optional[_Iterable[int]] = ..., encoding: _Optional[_Union[CoefficientEncoding, str]] = ..., scale: _Optional[int] = ..., h: _Optional[bytes] = ..., j: _Optional[bytes] = ..., num_reads: _Optional[int] = ..., num_sweeps: _Optional[int] = ...) -> None: ...
 
 class Provenance(_message.Message):
     __slots__ = ("is_pow", "order_id")
@@ -312,7 +387,7 @@ class Provenance(_message.Message):
     def __init__(self, is_pow: _Optional[bool] = ..., order_id: _Optional[bytes] = ...) -> None: ...
 
 class Job(_message.Message):
-    __slots__ = ("job_id", "kind", "generation", "deadline_ms", "ising", "provenance", "generator")
+    __slots__ = ("job_id", "kind", "generation", "deadline_ms", "ising", "provenance", "generator", "iqm")
     JOB_ID_FIELD_NUMBER: _ClassVar[int]
     KIND_FIELD_NUMBER: _ClassVar[int]
     GENERATION_FIELD_NUMBER: _ClassVar[int]
@@ -320,6 +395,7 @@ class Job(_message.Message):
     ISING_FIELD_NUMBER: _ClassVar[int]
     PROVENANCE_FIELD_NUMBER: _ClassVar[int]
     GENERATOR_FIELD_NUMBER: _ClassVar[int]
+    IQM_FIELD_NUMBER: _ClassVar[int]
     job_id: bytes
     kind: JobKind
     generation: int
@@ -327,7 +403,8 @@ class Job(_message.Message):
     ising: IsingProblem
     provenance: Provenance
     generator: IsingProblemGenerator
-    def __init__(self, job_id: _Optional[bytes] = ..., kind: _Optional[_Union[JobKind, str]] = ..., generation: _Optional[int] = ..., deadline_ms: _Optional[int] = ..., ising: _Optional[_Union[IsingProblem, _Mapping]] = ..., provenance: _Optional[_Union[Provenance, _Mapping]] = ..., generator: _Optional[_Union[IsingProblemGenerator, _Mapping]] = ...) -> None: ...
+    iqm: IqmProblem
+    def __init__(self, job_id: _Optional[bytes] = ..., kind: _Optional[_Union[JobKind, str]] = ..., generation: _Optional[int] = ..., deadline_ms: _Optional[int] = ..., ising: _Optional[_Union[IsingProblem, _Mapping[_Any, _Any]]] = ..., provenance: _Optional[_Union[Provenance, _Mapping[_Any, _Any]]] = ..., generator: _Optional[_Union[IsingProblemGenerator, _Mapping[_Any, _Any]]] = ..., iqm: _Optional[_Union[IqmProblem, _Mapping[_Any, _Any]]] = ...) -> None: ...
 
 class JobRequest(_message.Message):
     __slots__ = ("credits",)
@@ -352,12 +429,14 @@ class Shutdown(_message.Message):
     def __init__(self, grace_ms: _Optional[int] = ...) -> None: ...
 
 class Solution(_message.Message):
-    __slots__ = ("energy_milli", "spins")
+    __slots__ = ("energy_milli", "spins", "values")
     ENERGY_MILLI_FIELD_NUMBER: _ClassVar[int]
     SPINS_FIELD_NUMBER: _ClassVar[int]
+    VALUES_FIELD_NUMBER: _ClassVar[int]
     energy_milli: int
     spins: bytes
-    def __init__(self, energy_milli: _Optional[int] = ..., spins: _Optional[bytes] = ...) -> None: ...
+    values: _containers.RepeatedScalarFieldContainer[int]
+    def __init__(self, energy_milli: _Optional[int] = ..., spins: _Optional[bytes] = ..., values: _Optional[_Iterable[int]] = ...) -> None: ...
 
 class SamplerMeta(_message.Message):
     __slots__ = ("reads", "sweeps", "device_access_time_us", "qpu_access_us", "extra")
@@ -392,7 +471,7 @@ class Result(_message.Message):
     meta: SamplerMeta
     salt: bytes
     nonce: bytes
-    def __init__(self, job_id: _Optional[bytes] = ..., solutions: _Optional[_Iterable[_Union[Solution, _Mapping]]] = ..., meta: _Optional[_Union[SamplerMeta, _Mapping]] = ..., salt: _Optional[bytes] = ..., nonce: _Optional[bytes] = ...) -> None: ...
+    def __init__(self, job_id: _Optional[bytes] = ..., solutions: _Optional[_Iterable[_Union[Solution, _Mapping[_Any, _Any]]]] = ..., meta: _Optional[_Union[SamplerMeta, _Mapping[_Any, _Any]]] = ..., salt: _Optional[bytes] = ..., nonce: _Optional[bytes] = ...) -> None: ...
 
 class Reject(_message.Message):
     __slots__ = ("job_id", "reason")
@@ -403,7 +482,7 @@ class Reject(_message.Message):
     def __init__(self, job_id: _Optional[bytes] = ..., reason: _Optional[_Union[RejectReason, str]] = ...) -> None: ...
 
 class Status(_message.Message):
-    __slots__ = ("miner_id", "utilization", "jobs_done", "abandoned_generation", "sampler_stats")
+    __slots__ = ("miner_id", "utilization", "jobs_done", "abandoned_generation", "sampler_stats", "headroom", "limit_reached")
     class SamplerStatsEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -416,12 +495,16 @@ class Status(_message.Message):
     JOBS_DONE_FIELD_NUMBER: _ClassVar[int]
     ABANDONED_GENERATION_FIELD_NUMBER: _ClassVar[int]
     SAMPLER_STATS_FIELD_NUMBER: _ClassVar[int]
+    HEADROOM_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_REACHED_FIELD_NUMBER: _ClassVar[int]
     miner_id: str
     utilization: float
     jobs_done: int
     abandoned_generation: int
     sampler_stats: _containers.ScalarMap[str, str]
-    def __init__(self, miner_id: _Optional[str] = ..., utilization: _Optional[float] = ..., jobs_done: _Optional[int] = ..., abandoned_generation: _Optional[int] = ..., sampler_stats: _Optional[_Mapping[str, str]] = ...) -> None: ...
+    headroom: float
+    limit_reached: bool
+    def __init__(self, miner_id: _Optional[str] = ..., utilization: _Optional[float] = ..., jobs_done: _Optional[int] = ..., abandoned_generation: _Optional[int] = ..., sampler_stats: _Optional[_Mapping[str, str]] = ..., headroom: _Optional[float] = ..., limit_reached: _Optional[bool] = ...) -> None: ...
 
 class Fatal(_message.Message):
     __slots__ = ("exit_code", "reason", "restart_required")
@@ -438,7 +521,7 @@ class GetCapabilities(_message.Message):
     def __init__(self) -> None: ...
 
 class Capabilities(_message.Message):
-    __slots__ = ("supported_kinds", "max_nodes", "max_edges", "features", "protocol_version", "stream_width", "native_topology_hash", "encodings", "generators", "backend", "algorithm", "max_degree", "max_local_field_milli", "exact_resolution_milli", "solver_id", "generated_families", "accepted_families")
+    __slots__ = ("supported_kinds", "max_nodes", "max_edges", "features", "protocol_version", "stream_width", "native_topology_hash", "encodings", "generators", "backend", "algorithm", "max_degree", "max_local_field_milli", "exact_resolution_milli", "solver_id", "generated_families", "accepted_families", "solve_options")
     SUPPORTED_KINDS_FIELD_NUMBER: _ClassVar[int]
     MAX_NODES_FIELD_NUMBER: _ClassVar[int]
     MAX_EDGES_FIELD_NUMBER: _ClassVar[int]
@@ -456,6 +539,7 @@ class Capabilities(_message.Message):
     SOLVER_ID_FIELD_NUMBER: _ClassVar[int]
     GENERATED_FAMILIES_FIELD_NUMBER: _ClassVar[int]
     ACCEPTED_FAMILIES_FIELD_NUMBER: _ClassVar[int]
+    SOLVE_OPTIONS_FIELD_NUMBER: _ClassVar[int]
     supported_kinds: _containers.RepeatedScalarFieldContainer[JobKind]
     max_nodes: int
     max_edges: int
@@ -473,7 +557,16 @@ class Capabilities(_message.Message):
     solver_id: str
     generated_families: _containers.RepeatedCompositeFieldContainer[FamilySupport]
     accepted_families: _containers.RepeatedCompositeFieldContainer[FamilySupport]
-    def __init__(self, supported_kinds: _Optional[_Iterable[_Union[JobKind, str]]] = ..., max_nodes: _Optional[int] = ..., max_edges: _Optional[int] = ..., features: _Optional[_Iterable[str]] = ..., protocol_version: _Optional[int] = ..., stream_width: _Optional[int] = ..., native_topology_hash: _Optional[bytes] = ..., encodings: _Optional[_Iterable[_Union[CoefficientEncoding, str]]] = ..., generators: _Optional[_Iterable[_Union[GeneratorAlgorithm, str]]] = ..., backend: _Optional[_Union[Backend, str]] = ..., algorithm: _Optional[_Union[Algorithm, str]] = ..., max_degree: _Optional[int] = ..., max_local_field_milli: _Optional[int] = ..., exact_resolution_milli: _Optional[int] = ..., solver_id: _Optional[str] = ..., generated_families: _Optional[_Iterable[_Union[FamilySupport, _Mapping]]] = ..., accepted_families: _Optional[_Iterable[_Union[FamilySupport, _Mapping]]] = ...) -> None: ...
+    solve_options: _containers.RepeatedCompositeFieldContainer[SolveOption]
+    def __init__(self, supported_kinds: _Optional[_Iterable[_Union[JobKind, str]]] = ..., max_nodes: _Optional[int] = ..., max_edges: _Optional[int] = ..., features: _Optional[_Iterable[str]] = ..., protocol_version: _Optional[int] = ..., stream_width: _Optional[int] = ..., native_topology_hash: _Optional[bytes] = ..., encodings: _Optional[_Iterable[_Union[CoefficientEncoding, str]]] = ..., generators: _Optional[_Iterable[_Union[GeneratorAlgorithm, str]]] = ..., backend: _Optional[_Union[Backend, str]] = ..., algorithm: _Optional[_Union[Algorithm, str]] = ..., max_degree: _Optional[int] = ..., max_local_field_milli: _Optional[int] = ..., exact_resolution_milli: _Optional[int] = ..., solver_id: _Optional[str] = ..., generated_families: _Optional[_Iterable[_Union[FamilySupport, _Mapping[_Any, _Any]]]] = ..., accepted_families: _Optional[_Iterable[_Union[FamilySupport, _Mapping[_Any, _Any]]]] = ..., solve_options: _Optional[_Iterable[_Union[SolveOption, _Mapping[_Any, _Any]]]] = ...) -> None: ...
+
+class SolveOption(_message.Message):
+    __slots__ = ("name", "type")
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    TYPE_FIELD_NUMBER: _ClassVar[int]
+    name: str
+    type: OptionType
+    def __init__(self, name: _Optional[str] = ..., type: _Optional[_Union[OptionType, str]] = ...) -> None: ...
 
 class IsingProblemGenerator(_message.Message):
     __slots__ = ("algorithm", "topology_hash", "last_proof_block_hash", "miner_account", "base_salt", "salt_start", "salt_count", "family", "topology_order_digest")
@@ -495,7 +588,37 @@ class IsingProblemGenerator(_message.Message):
     salt_count: int
     family: FamilyDescriptor
     topology_order_digest: bytes
-    def __init__(self, algorithm: _Optional[_Union[GeneratorAlgorithm, str]] = ..., topology_hash: _Optional[bytes] = ..., last_proof_block_hash: _Optional[bytes] = ..., miner_account: _Optional[bytes] = ..., base_salt: _Optional[bytes] = ..., salt_start: _Optional[int] = ..., salt_count: _Optional[int] = ..., family: _Optional[_Union[FamilyDescriptor, _Mapping]] = ..., topology_order_digest: _Optional[bytes] = ...) -> None: ...
+    def __init__(self, algorithm: _Optional[_Union[GeneratorAlgorithm, str]] = ..., topology_hash: _Optional[bytes] = ..., last_proof_block_hash: _Optional[bytes] = ..., miner_account: _Optional[bytes] = ..., base_salt: _Optional[bytes] = ..., salt_start: _Optional[int] = ..., salt_count: _Optional[int] = ..., family: _Optional[_Union[FamilyDescriptor, _Mapping[_Any, _Any]]] = ..., topology_order_digest: _Optional[bytes] = ...) -> None: ...
+
+class Calibrate(_message.Message):
+    __slots__ = ("family", "instances", "deadline_ms")
+    FAMILY_FIELD_NUMBER: _ClassVar[int]
+    INSTANCES_FIELD_NUMBER: _ClassVar[int]
+    DEADLINE_MS_FIELD_NUMBER: _ClassVar[int]
+    family: FamilyDescriptor
+    instances: _containers.RepeatedCompositeFieldContainer[CalibrationInstance]
+    deadline_ms: int
+    def __init__(self, family: _Optional[_Union[FamilyDescriptor, _Mapping[_Any, _Any]]] = ..., instances: _Optional[_Iterable[_Union[CalibrationInstance, _Mapping[_Any, _Any]]]] = ..., deadline_ms: _Optional[int] = ...) -> None: ...
+
+class CalibrationInstance(_message.Message):
+    __slots__ = ("id", "nonce", "achieved_energy_milli", "max_energy_milli")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    NONCE_FIELD_NUMBER: _ClassVar[int]
+    ACHIEVED_ENERGY_MILLI_FIELD_NUMBER: _ClassVar[int]
+    MAX_ENERGY_MILLI_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    nonce: bytes
+    achieved_energy_milli: int
+    max_energy_milli: int
+    def __init__(self, id: _Optional[str] = ..., nonce: _Optional[bytes] = ..., achieved_energy_milli: _Optional[int] = ..., max_energy_milli: _Optional[int] = ...) -> None: ...
+
+class CalibrateDone(_message.Message):
+    __slots__ = ("outcome", "summary")
+    OUTCOME_FIELD_NUMBER: _ClassVar[int]
+    SUMMARY_FIELD_NUMBER: _ClassVar[int]
+    outcome: CalibrateOutcome
+    summary: str
+    def __init__(self, outcome: _Optional[_Union[CalibrateOutcome, str]] = ..., summary: _Optional[str] = ...) -> None: ...
 
 class LeaseDone(_message.Message):
     __slots__ = ("job_id", "salts_done", "best_energy_milli")
@@ -535,7 +658,7 @@ class FamilyBinding(_message.Message):
     topology_order_digest: bytes
     node_ids: _containers.RepeatedScalarFieldContainer[int]
     offset_milli: int
-    def __init__(self, family: _Optional[_Union[FamilyDescriptor, _Mapping]] = ..., nonce: _Optional[bytes] = ..., instance_digest: _Optional[bytes] = ..., metadata: _Optional[bytes] = ..., topology_order_digest: _Optional[bytes] = ..., node_ids: _Optional[_Iterable[int]] = ..., offset_milli: _Optional[int] = ...) -> None: ...
+    def __init__(self, family: _Optional[_Union[FamilyDescriptor, _Mapping[_Any, _Any]]] = ..., nonce: _Optional[bytes] = ..., instance_digest: _Optional[bytes] = ..., metadata: _Optional[bytes] = ..., topology_order_digest: _Optional[bytes] = ..., node_ids: _Optional[_Iterable[int]] = ..., offset_milli: _Optional[int] = ...) -> None: ...
 
 class FamilySupport(_message.Message):
     __slots__ = ("family_id", "revisions", "params_digests")

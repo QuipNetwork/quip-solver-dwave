@@ -18,12 +18,12 @@ def test_version(capsys):
     assert main(["--version"]) == EXIT_CLEAN
     out = capsys.readouterr().out
     assert "quip-dwave-qa" in out
-    assert "protocol 2" in out
+    assert "protocol 3" in out
 
 
 def test_capabilities(capsys):
     # The same JSON object, key for key, that a Rust solver built on
-    # quip-solver-core 0.0.11 prints (session.rs capabilities_json_from): the
+    # quip-solver-core prints (session.rs capabilities_json_from): the
     # identity enums as their stable lowercase names, the enum lists as proto
     # names, and the unset optional fields and the empty family lists omitted.
     assert main(["--capabilities"]) == EXIT_CLEAN
@@ -33,7 +33,7 @@ def test_capabilities(capsys):
         "maxNodes": 10_000,
         "maxEdges": 100_000,
         "features": ["quantum-anneal", "native-topology", "initial-spins"],
-        "protocolVersion": 2,
+        "protocolVersion": 3,
         "streamWidth": 1,
         "encodings": [
             "COEFFICIENT_ENCODING_I32",

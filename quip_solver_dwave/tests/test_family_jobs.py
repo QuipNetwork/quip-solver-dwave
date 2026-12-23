@@ -344,7 +344,7 @@ def test_an_explicit_job_goes_through_the_configured_postprocess(monkeypatch, tm
 
     nodes, edges = topology()
     coord = Coordinator(monkeypatch, SessionDevice())
-    coord.send(welcome=miner_pb2.Welcome(protocol_version=2))
+    coord.send(welcome=miner_pb2.Welcome(protocol_version=3))
     coord.send(configure=miner_pb2.Configure(queue_depth=1, idle_timeout_s=300, backend_toml=toml))
     coord.send(topology=miner_pb2.Topology(
         hash=b"\x5a" * 32, nodes=nodes,

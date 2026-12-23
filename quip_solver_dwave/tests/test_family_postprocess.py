@@ -461,7 +461,7 @@ def test_a_cancel_during_the_postprocess_closes_the_lease_and_bills_the_salt(mon
 def test_an_invalid_table_ends_the_session_at_configure(monkeypatch, tmp_path):
     monkeypatch.setenv(qpp.BINARY_ENV, str(tmp_path / "absent"))
     coord = Coordinator(monkeypatch, FakeDevice())
-    coord.send(welcome=miner_pb2.Welcome(protocol_version=2))
+    coord.send(welcome=miner_pb2.Welcome(protocol_version=3))
     coord.send(
         configure=miner_pb2.Configure(queue_depth=1, idle_timeout_s=300, backend_toml=config_toml(tmp_path))
     )

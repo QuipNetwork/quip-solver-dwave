@@ -88,8 +88,10 @@ def _drive(mode: list[str], *, backend: str, timeout: int) -> str:
 
 def test_conformance_against_quip_solver_drive():
     out = _drive([], backend="exact", timeout=120)
-    # The miner lists ISING_GENERATE, so the salt-lease walk must have run.
+    # The miner lists ISING_GENERATE, so the salt-lease walk must have run,
+    # and on protocol 3 the beta ladder walk must have run too.
     assert "[pass] salt lease" in out
+    assert "[pass] beta ladder" in out
 
 
 def test_family_gate_against_quip_solver_drive():

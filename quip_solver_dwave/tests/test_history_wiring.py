@@ -130,7 +130,7 @@ def _run(
     sent: List = []
 
     def responses():
-        yield miner_pb2.CoordMsg(welcome=miner_pb2.Welcome(protocol_version=2))
+        yield miner_pb2.CoordMsg(welcome=miner_pb2.Welcome(protocol_version=3))
         yield _configure(usage_db)
         # Cancel(1) opens the round whose jobs carry generation 2.
         yield _cancel(1)
@@ -255,7 +255,7 @@ def test_an_abandoned_result_lands_in_wasted_jobs_not_jobs(monkeypatch, usage_db
     sent: List = []
 
     def responses():
-        yield miner_pb2.CoordMsg(welcome=miner_pb2.Welcome(protocol_version=2))
+        yield miner_pb2.CoordMsg(welcome=miner_pb2.Welcome(protocol_version=3))
         yield _configure(usage_db)
         # A qblock boundary before the job: budget pacing only grants
         # credits, and lets the gate's job check pass, once one has run.
@@ -309,19 +309,18 @@ def test_an_abandoned_result_lands_in_wasted_jobs_not_jobs(monkeypatch, usage_db
     assert (hour["jobs"], hour["wasted_jobs"]) == (0, 1)
 
 
-def test_a_budget_named_after_the_recorder_exists_still_gets_a_strategy(
+def test_a_later_configure_keeps_the_first_backend_toml(
     monkeypatch, usage_db, tmp_path, caplog
 ):
-    # First Configure names no budget: the recorder and refresher get built,
-    # but there is no gate for a strategy to attach to. Second Configure
-    # names a budget: the gate is created only now, after the refresher
-    # already exists, so the attach has to happen at the gate too, not only
-    # at the recorder.
+    # SPEC §3 (version 3): only the first Configure applies backend_toml,
+    # sends Ready, and opens the pipeline. A later Configure resets only the
+    # beta ladder defaults, so a budget named on a second Configure is ignored
+    # and no second Ready or strategy attach occurs.
     sampler = QuickSampler()
     sent: List = []
 
     def responses():
-        yield miner_pb2.CoordMsg(welcome=miner_pb2.Welcome(protocol_version=2))
+        yield miner_pb2.CoordMsg(welcome=miner_pb2.Welcome(protocol_version=3))
         yield _configure_without_budget(usage_db)
         yield _configure(usage_db)
         yield miner_pb2.CoordMsg(shutdown=miner_pb2.Shutdown(grace_ms=100))
@@ -359,7 +358,8 @@ def test_a_budget_named_after_the_recorder_exists_still_gets_a_strategy(
             attempts_dir=str(tmp_path / "attempts"),
         )
 
-    assert any("round strategy attached" in r.getMessage() for r in caplog.records)
+    assert sum(1 for m in sent if m.WhichOneof("msg") == "ready") == 1
+    assert not any("round strategy attached" in r.getMessage() for r in caplog.records)
 
 
 def test_an_unreadable_history_path_does_not_stop_mining(monkeypatch, tmp_path):

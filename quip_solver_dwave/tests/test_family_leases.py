@@ -417,7 +417,7 @@ class Coordinator:
         self.inbox.put(miner_pb2.CoordMsg(**msg))
 
     def start(self, topo: miner_pb2.Topology, tgt: miner_pb2.SetTarget, *, depth: int = 4, toml: str = "") -> None:
-        self.send(welcome=miner_pb2.Welcome(protocol_version=2))
+        self.send(welcome=miner_pb2.Welcome(protocol_version=3))
         self.send(configure=miner_pb2.Configure(queue_depth=depth, idle_timeout_s=300, backend_toml=toml))
         self.send(topology=topo)
         self.send(set_target=tgt)
