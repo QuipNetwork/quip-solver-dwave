@@ -7,7 +7,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-16T22:49:11.89440954Z"
+exclude-newer = "2026-12-16T23:03:46.940331496Z"
 exclude-newer-span = "P1W"
 
 [options.exclude-newer-package]
@@ -2094,7 +2094,7 @@ wheels = [
 
 [[package]]
 name = "quip-solver-dwave"
-version = "0.3.7rc4"
+version = "0.3.7"
 source = { editable = "." }
 dependencies = [
     { name = "dwave-ocean-sdk" },
