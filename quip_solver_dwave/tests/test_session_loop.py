@@ -45,7 +45,10 @@ def test_capabilities_message_matches_advertised_caps():
     assert caps.backend == BACKEND == miner_pb2.BACKEND_DWAVE_QPU
     assert caps.algorithm == ALGORITHM == miner_pb2.ALGORITHM_QUANTUM_ANNEAL
     assert caps.solver_id == SOLVER_ID == "quip-solver-dwave"
-    assert list(caps.supported_kinds) == [miner_pb2.ISING_SAMPLE, miner_pb2.ISING_GENERATE]
+    assert list(caps.supported_kinds) == [
+        miner_pb2.ISING_SAMPLE,
+        miner_pb2.ISING_GENERATE,
+    ]
     assert caps.max_nodes == MAX_NODES
     assert caps.max_edges == MAX_EDGES
     assert list(caps.features) == list(FEATURES)
@@ -66,13 +69,15 @@ def test_capabilities_message_matches_advertised_caps():
         miner_pb2.GENERATOR_ALGORITHM_BLAKE3_CHACHA8_V1,
         miner_pb2.GENERATOR_ALGORITHM_FAMILY_CHACHA8_V1,
     ]
-    assert [(f.family_id, list(f.revisions), list(f.params_digests)) for f in caps.generated_families] == [
-        (family_id, [revision], []) for family_id, revision in families.supported()
-    ]
+    assert [
+        (f.family_id, list(f.revisions), list(f.params_digests))
+        for f in caps.generated_families
+    ] == [(family_id, [revision], []) for family_id, revision in families.supported()]
     # Explicit jobs of the same revision, advertised apart from generation.
-    assert [(f.family_id, list(f.revisions), list(f.params_digests)) for f in caps.accepted_families] == [
-        ("quip/twisted-ice-dimer", [1], [])
-    ]
+    assert [
+        (f.family_id, list(f.revisions), list(f.params_digests))
+        for f in caps.accepted_families
+    ] == [("quip/twisted-ice-dimer", [1], [])]
 
 
 # First 8 bytes of a longer job id, matching the observed CPU miner line.
@@ -180,7 +185,9 @@ def test_spending_the_allotment_mid_qblock_logs_the_spend_and_the_reset(caplog):
     from quip_solver_dwave.session_loop import _log_allotment_spent
 
     caplog.set_level(logging.DEBUG)
-    _log_allotment_spent(_decision(-2000.0, until_s=300.0, spent_s=3000.0, budget_s=3000.0))
+    _log_allotment_spent(
+        _decision(-2000.0, until_s=300.0, spent_s=3000.0, budget_s=3000.0)
+    )
     assert "period allotment spent mid-qblock" in caplog.text
     assert "3000s of 3000s" in caplog.text
     assert "after the reset in 5m 0s" in caplog.text
@@ -426,11 +433,12 @@ def test_get_capabilities_repeats_the_hello_capabilities(monkeypatch, tmp_path):
     assert reply == hello.capabilities == capabilities_message()
 
 
-def _drive_subprocess_uds(tmp_path, script_msgs):
+def _drive_subprocess_uds(script_msgs):
     """Run ``python -m quip_solver_dwave --mock`` against a real UDS gRPC server."""
     import os
     import subprocess
     import sys
+    import tempfile
     from concurrent.futures import ThreadPoolExecutor
 
     import grpc
@@ -449,41 +457,43 @@ def _drive_subprocess_uds(tmp_path, script_msgs):
             for msg in requests:
                 observed.append(msg)
 
-    sock = tmp_path / "coord.sock"
-    server = grpc.server(ThreadPoolExecutor(max_workers=2))
-    miner_pb2_grpc.add_MinerServiceServicer_to_server(_Coord(), server)
-    server.add_insecure_port(f"unix://{sock}")
-    server.start()
-    try:
-        env = os.environ.copy()
-        env["QUIP_SESSION_TOKEN"] = "test-token"
-        env["QUIP_DWAVE_MOCK"] = "1"
-        proc = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "quip_solver_dwave",
-                "--mock",
-                "--quip-coordinator",
-                f"unix://{sock}",
-            ],
-            capture_output=True,
-            text=True,
-            timeout=15,
-            env=env,
-        )
-    finally:
-        server.stop(grace=1)
+    # macOS caps a socket path at 104 bytes, and pytest's tmp_path there is
+    # longer, so the socket lives in a short directory under /tmp.
+    with tempfile.TemporaryDirectory(prefix="qd-", dir="/tmp") as short_dir:
+        sock = os.path.join(short_dir, "coord.sock")
+        server = grpc.server(ThreadPoolExecutor(max_workers=2))
+        miner_pb2_grpc.add_MinerServiceServicer_to_server(_Coord(), server)
+        server.add_insecure_port(f"unix://{sock}")
+        server.start()
+        try:
+            env = os.environ.copy()
+            env["QUIP_SESSION_TOKEN"] = "test-token"
+            env["QUIP_DWAVE_MOCK"] = "1"
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "quip_solver_dwave",
+                    "--mock",
+                    "--quip-coordinator",
+                    f"unix://{sock}",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=15,
+                env=env,
+            )
+        finally:
+            server.stop(grace=1)
     return proc.returncode, observed
 
 
-def test_subprocess_bad_welcome_sends_fatal_and_exits_64(tmp_path):
+def test_subprocess_bad_welcome_sends_fatal_and_exits_64():
     # End-to-end mirror of drive_miner_bad_welcome: a version 2 Welcome ends
     # with Fatal(64) on the wire and process exit 64.
     from quip_solver_dwave import EXIT_CONFIG_INVALID
 
     code, observed = _drive_subprocess_uds(
-        tmp_path,
         [miner_pb2.CoordMsg(welcome=miner_pb2.Welcome(protocol_version=2))],
     )
     assert code == EXIT_CONFIG_INVALID
@@ -494,13 +504,12 @@ def test_subprocess_bad_welcome_sends_fatal_and_exits_64(tmp_path):
     assert len(fatals) == 1 and fatals[0].exit_code == EXIT_CONFIG_INVALID
 
 
-def test_subprocess_bad_configure_sends_fatal_without_ready_and_exits_64(tmp_path):
+def test_subprocess_bad_configure_sends_fatal_without_ready_and_exits_64():
     # End-to-end mirror of drive_miner_bad_configure: a reversed beta_range on
     # Configure ends with Fatal(64) on the wire, no Ready, and process exit 64.
     from quip_solver_dwave import EXIT_CONFIG_INVALID
 
     code, observed = _drive_subprocess_uds(
-        tmp_path,
         [
             miner_pb2.CoordMsg(welcome=miner_pb2.Welcome(protocol_version=3)),
             miner_pb2.CoordMsg(
