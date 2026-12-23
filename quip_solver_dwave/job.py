@@ -7,10 +7,10 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from quip_solver_core import miner_pb2, wire
+from quip_solver_core import miner_pb2, session as session_sdk, wire
 from quip_solver_core.session import DEFAULT_NUM_SWEEPS
 
-from quip_solver_dwave import MAX_EDGES, MAX_NODES
+from quip_solver_dwave import FEATURES, MAX_EDGES, MAX_NODES
 from quip_solver_dwave.config import SamplingDefaults
 from quip_solver_dwave.families import BoundInstance, FamilyJobRejected, bind
 from quip_solver_dwave.ocean import SampleResult, SupportsSample, is_solver_offline
@@ -244,6 +244,15 @@ def _validate_job(
 
     if job.deadline_ms and job.deadline_ms < now_unix_ms():
         raise _Rejected(miner_pb2.EXPIRED)
+
+    # SPEC §3 (Beta ladder): even a QPU solver with no beta ladder validates
+    # every job's beta_range and beta_schedule and rejects invalid ones as
+    # MALFORMED, then ignores valid values.
+    try:
+        session_sdk.check_beta_ladder(ising, FEATURES)
+    except ValueError as err:
+        logger.warning("job %s: %s; rejecting MALFORMED", job.job_id.hex(), err)
+        raise _Rejected(miner_pb2.MALFORMED) from None
 
     # Before the topology checks: a bound job in the topology_hash form is
     # code 15, whatever the session has cached (FAM-64).

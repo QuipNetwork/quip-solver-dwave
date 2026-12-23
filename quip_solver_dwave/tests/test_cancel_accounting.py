@@ -125,7 +125,7 @@ def _run(monkeypatch, sampler: BlockingSampler, usage_db: str) -> List:
 
     def responses():
         yield miner_pb2.CoordMsg(
-            welcome=miner_pb2.Welcome(protocol_version=2)
+            welcome=miner_pb2.Welcome(protocol_version=3)
         )
         yield _configure(usage_db)
         # A boundary the gate can join on, so the job is not refused on budget.
@@ -247,7 +247,7 @@ def test_a_job_of_a_live_generation_is_not_cancelled(monkeypatch, usage_db):
 
     def responses():
         yield miner_pb2.CoordMsg(
-            welcome=miner_pb2.Welcome(protocol_version=2)
+            welcome=miner_pb2.Welcome(protocol_version=3)
         )
         yield _configure(usage_db)
         yield _cancel(1)

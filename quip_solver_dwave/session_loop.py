@@ -605,13 +605,7 @@ def _attach_round_strategy(
     backend_toml: str,
     reach: TargetReachTracker,
 ) -> None:
-    """Give the gate a strategy once both a budget and history exist.
-
-    Called from whichever of the two Configure branches runs second: the
-    budget can name a gate before the recorder exists, or the recorder can
-    exist before a budget names a gate. Either order ends with a strategy
-    attached.
-    """
+    """Give the gate a strategy once both a budget and history exist."""
     config = strategy_config_from_toml(backend_toml)
     gate.use_strategy(RoundStrategy(config, refresher, reach=reach))
     logger.info(
@@ -782,13 +776,13 @@ def _family_support_json(entries) -> list[dict]:
 
 
 def capabilities_json(caps: miner_pb2.Capabilities) -> str:
-    """The ``--capabilities`` line: what a quip-solver-core 0.0.11 Rust solver prints.
+    """The ``--capabilities`` line: what a quip-solver-core Rust solver prints.
 
     Mirrors ``session.rs`` ``capabilities_json_from`` key for key, so a caller
     parses every solver binary the same way. The identity enums print as
     their stable lowercase names, the enum lists as proto names, and ``bytes``
     as standard base64. Unset optional fields, an empty ``solverId``, and
-    empty family lists are omitted.
+    empty family or solve-option lists are omitted.
     """
     view: dict = {
         "supportedKinds": [miner_pb2.JobKind.Name(k) for k in caps.supported_kinds],
@@ -817,6 +811,11 @@ def capabilities_json(caps: miner_pb2.Capabilities) -> str:
         view["generatedFamilies"] = _family_support_json(caps.generated_families)
     if caps.accepted_families:
         view["acceptedFamilies"] = _family_support_json(caps.accepted_families)
+    if caps.solve_options:
+        view["solveOptions"] = [
+            {"name": o.name, "type": miner_pb2.OptionType.Name(o.type)}
+            for o in caps.solve_options
+        ]
     return json.dumps(view, separators=(",", ":"))
 
 
@@ -833,6 +832,66 @@ def _unix_target(uri: str) -> str:
     # grpc-python accepts both unix:/abs and unix:///abs; prefer the triple-slash
     # form which matches tonic's unix:// advertisement after strip.
     return f"unix://{path}"
+
+
+def _fatal_config_error(out_q: queue.Queue, reason: str) -> int:
+    """Send Fatal(EXIT_CONFIG_INVALID) and return the matching exit code."""
+    out_q.put(
+        miner_pb2.MinerMsg(
+            fatal=miner_pb2.Fatal(
+                exit_code=EXIT_CONFIG_INVALID,
+                reason=reason,
+                restart_required=False,
+            )
+        )
+    )
+    return EXIT_CONFIG_INVALID
+
+
+def _open_postprocess(
+    backend_toml: str,
+) -> Tuple[Optional[TrialStore], Optional[Postprocessor]]:
+    """Open the read-record store and family postprocessor from ``backend_toml``.
+
+    Raises ``PostprocessConfigInvalid`` or ``OSError`` only when an explicit
+    ``[postprocess]`` table cannot be used; missing defaults degrade to raw
+    reads.
+    """
+    read_store: Optional[TrialStore] = None
+    try:
+        records = records_config_from_toml(backend_toml)
+        read_store = TrialStore(records.root, records.max_bytes)
+        logger.info(
+            "[QPU] read records in %s, at most %.1f GB",
+            records.root,
+            records.max_bytes / 1e9,
+        )
+    except (PostprocessConfigInvalid, OSError) as exc:
+        # Mining goes on without the records: they are evidence,
+        # not part of a result.
+        logger.warning("[QPU] no read records: %s", exc)
+    pp_config: Optional[PostprocessConfig] = None
+    postprocessor: Optional[Postprocessor] = None
+    try:
+        pp_config = postprocess_config_from_toml(backend_toml)
+        if pp_config is not None:
+            postprocessor = Postprocessor(pp_config, store=read_store)
+            logger.info(
+                "[QPU] postprocess: %s, %d at once (%s)",
+                ", ".join(
+                    f"{fid} -> {p.name}" for fid, p in pp_config.policies.items()
+                ),
+                pp_config.threads,
+                postprocessor.identity,
+            )
+    except (PostprocessConfigInvalid, OSError) as exc:
+        if pp_config is not None and not pp_config.explicit:
+            # The default asks for nothing the operator set, so a
+            # host without the processor reports raw reads.
+            logger.warning("[QPU] no default postprocess: %s", exc)
+        else:
+            raise
+    return read_store, postprocessor
 
 
 def run_session(
@@ -1508,18 +1567,23 @@ def run_session(
                         cm.welcome.protocol_version,
                         session_sdk.PROTOCOL_VERSION,
                     )
-                    out_q.put(
-                        miner_pb2.MinerMsg(
-                            fatal=miner_pb2.Fatal(
-                                exit_code=EXIT_INTERNAL_FATAL,
-                                reason="bad welcome protocol_version",
-                                restart_required=False,
-                            )
-                        )
-                    )
-                    exit_code = EXIT_INTERNAL_FATAL
+                    exit_code = _fatal_config_error(out_q, "bad welcome protocol_version")
                     break
             elif which == "configure":
+                # SPEC §3 (Beta ladder): validate every Configure (first and
+                # later), even on a QPU solver that has no beta ladder.
+                try:
+                    session_sdk.check_beta_ladder(cm.configure, FEATURES)
+                except ValueError as exc:
+                    logger.error("bad Configure beta ladder: %s", exc)
+                    exit_code = _fatal_config_error(out_q, str(exc))
+                    break
+                # SPEC §3: only the first Configure starts the session. A later
+                # Configure in a version 3 session resets the beta ladder
+                # defaults and changes nothing else (no second Ready, no second
+                # JobRequest; queue_depth, timers, and backend_toml stay put).
+                if config is not None:
+                    continue
                 config = session_sdk.session_config_from_configure(
                     miner_id, cm.configure
                 )
@@ -1553,70 +1617,20 @@ def run_session(
                         # No durable meter, no mining: an unmetered miner burns
                         # the period's quota in a day. Name the fix and stop.
                         logger.error("%s", exc)
-                        out_q.put(
-                            miner_pb2.MinerMsg(
-                                fatal=miner_pb2.Fatal(
-                                    exit_code=EXIT_CONFIG_INVALID,
-                                    reason=str(exc),
-                                    restart_required=False,
-                                )
-                            )
-                        )
-                        exit_code = EXIT_CONFIG_INVALID
+                        exit_code = _fatal_config_error(out_q, str(exc))
                         break
                     if pending_budget is not None:
                         gate = ParticipationGate(pending_budget)
-                        # The recorder (and its refresher) may already exist
-                        # from an earlier Configure that named no budget.
-                        if refresher is not None:
-                            _attach_round_strategy(
-                                gate, refresher, cm.configure.backend_toml, reach
-                            )
                 try:
-                    records = records_config_from_toml(cm.configure.backend_toml)
-                    read_store = TrialStore(records.root, records.max_bytes)
-                    logger.info(
-                        "[QPU] read records in %s, at most %.1f GB",
-                        records.root,
-                        records.max_bytes / 1e9,
+                    read_store, postprocessor = _open_postprocess(
+                        cm.configure.backend_toml
                     )
                 except (PostprocessConfigInvalid, OSError) as exc:
-                    # Mining goes on without the records: they are evidence,
-                    # not part of a result.
-                    logger.warning("[QPU] no read records: %s", exc)
-                pp_config: Optional[PostprocessConfig] = None
-                try:
-                    pp_config = postprocess_config_from_toml(cm.configure.backend_toml)
-                    if pp_config is not None:
-                        postprocessor = Postprocessor(pp_config, store=read_store)
-                        logger.info(
-                            "[QPU] postprocess: %s, %d at once (%s)",
-                            ", ".join(
-                                f"{fid} -> {p.name}" for fid, p in pp_config.policies.items()
-                            ),
-                            pp_config.threads,
-                            postprocessor.identity,
-                        )
-                except (PostprocessConfigInvalid, OSError) as exc:
-                    if pp_config is not None and not pp_config.explicit:
-                        # The default asks for nothing the operator set, so a
-                        # host without the processor reports raw reads.
-                        logger.warning("[QPU] no default postprocess: %s", exc)
-                    else:
-                        # Explicit configuration: a postprocess that cannot
-                        # run is not quietly replaced by raw reads.
-                        logger.error("postprocess config: %s", exc)
-                        out_q.put(
-                            miner_pb2.MinerMsg(
-                                fatal=miner_pb2.Fatal(
-                                    exit_code=EXIT_CONFIG_INVALID,
-                                    reason=f"postprocess config: {exc}",
-                                    restart_required=False,
-                                )
-                            )
-                        )
-                        exit_code = EXIT_CONFIG_INVALID
-                        break
+                    # Explicit configuration: a postprocess that cannot
+                    # run is not quietly replaced by raw reads.
+                    logger.error("postprocess config: %s", exc)
+                    exit_code = _fatal_config_error(out_q, f"postprocess config: {exc}")
+                    break
                 out_q.put(miner_pb2.MinerMsg(ready=miner_pb2.Ready()))
                 # Read straight off the wire, not off SessionConfig: the SDK
                 # substitutes its own default of 3 for an unset field, which

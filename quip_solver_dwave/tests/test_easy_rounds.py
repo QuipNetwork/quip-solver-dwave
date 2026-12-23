@@ -144,7 +144,7 @@ def _run_without_boundary(monkeypatch, sampler: QuickSampler, usage_db: str, att
     sent: List = []
 
     def responses():
-        yield miner_pb2.CoordMsg(welcome=miner_pb2.Welcome(protocol_version=2))
+        yield miner_pb2.CoordMsg(welcome=miner_pb2.Welcome(protocol_version=3))
         yield _configure(usage_db)
         yield miner_pb2.CoordMsg(
             topology=miner_pb2.Topology(

@@ -668,3 +668,100 @@ def test_anneal_time_us_session_target_fallback_is_honored():
         session_target=target,
     )
     assert sampler.calls[0]["anneal_time_us"] == 777
+
+
+@pytest.mark.parametrize(
+    ("beta_range", "beta_schedule"),
+    [
+        (miner_pb2.BetaRange(hot=0.5, cold=4.0), miner_pb2.BETA_SCHEDULE_UNSPECIFIED),
+        (miner_pb2.BetaRange(hot=0.25, cold=8.0), miner_pb2.BETA_SCHEDULE_GEOMETRIC),
+        (miner_pb2.BetaRange(hot=2.0, cold=2.0), miner_pb2.BETA_SCHEDULE_GEOMETRIC),
+        (None, miner_pb2.BETA_SCHEDULE_GEOMETRIC),
+    ],
+    ids=["valid-range", "valid-range-geometric", "single-rung", "geometric-only"],
+)
+def test_valid_beta_ladder_on_job_is_accepted_and_ignored(beta_range, beta_schedule):
+    # SPEC §3: a QPU solver has no beta ladder, validates the range and
+    # schedule, and solves a valid job normally without passing them on.
+    sampler = OceanSampler(mock=True)
+    ising = miner_pb2.IsingProblem(
+        encoding=miner_pb2.COEFFICIENT_ENCODING_I32,
+        scale=1000,
+        h=wire.encode_i32_le([1000, -1000]),
+        j=wire.encode_i32_le([500]),
+        edges=miner_pb2.EdgeList(u=[0], v=[1]),
+        num_reads=1,
+        beta_schedule=beta_schedule,
+    )
+    if beta_range is not None:
+        ising.beta_range.CopyFrom(beta_range)
+    job = miner_pb2.Job(
+        job_id=b"ladder-ok",
+        kind=miner_pb2.ISING_SAMPLE,
+        deadline_ms=int(time.time() * 1000) + 60_000,
+        ising=ising,
+    )
+    msgs = handle_job(job, sampler, session_nodes=[0, 1], session_edges=[(0, 1)])
+    assert [m.WhichOneof("msg") for m in msgs] == ["result", "job_request"]
+    sampler.close()
+
+
+@pytest.mark.parametrize(
+    ("beta_range", "beta_schedule"),
+    [
+        (miner_pb2.BetaRange(hot=4.0, cold=0.5), miner_pb2.BETA_SCHEDULE_UNSPECIFIED),
+        (miner_pb2.BetaRange(hot=0.0, cold=1.0), miner_pb2.BETA_SCHEDULE_UNSPECIFIED),
+        (miner_pb2.BetaRange(hot=-1.0, cold=1.0), miner_pb2.BETA_SCHEDULE_UNSPECIFIED),
+        (miner_pb2.BetaRange(hot=float("nan"), cold=1.0), miner_pb2.BETA_SCHEDULE_UNSPECIFIED),
+        (miner_pb2.BetaRange(hot=1.0, cold=float("inf")), miner_pb2.BETA_SCHEDULE_UNSPECIFIED),
+        (None, miner_pb2.BETA_SCHEDULE_LINEAR),
+        (None, 3),
+    ],
+    ids=[
+        "reversed-range",
+        "zero-hot",
+        "negative-hot",
+        "nan-hot",
+        "inf-cold",
+        "linear-unlisted",
+        "unknown-schedule",
+    ],
+)
+def test_invalid_beta_ladder_on_job_rejects_malformed(beta_range, beta_schedule):
+    sampler = OceanSampler(mock=True)
+    ising = miner_pb2.IsingProblem(
+        encoding=miner_pb2.COEFFICIENT_ENCODING_I32,
+        scale=1000,
+        h=wire.encode_i32_le([1000, -1000]),
+        j=wire.encode_i32_le([500]),
+        edges=miner_pb2.EdgeList(u=[0], v=[1]),
+        num_reads=1,
+        beta_schedule=beta_schedule,
+    )
+    if beta_range is not None:
+        ising.beta_range.CopyFrom(beta_range)
+    job = miner_pb2.Job(
+        job_id=b"ladder-bad",
+        kind=miner_pb2.ISING_SAMPLE,
+        deadline_ms=int(time.time() * 1000) + 60_000,
+        ising=ising,
+    )
+    msgs = handle_job(job, sampler, session_nodes=[0, 1], session_edges=[(0, 1)])
+    assert [m.WhichOneof("msg") for m in msgs] == ["reject", "job_request"]
+    assert msgs[0].reject.reason == miner_pb2.MALFORMED
+    assert msgs[1].job_request.credits == 1
+    sampler.close()
+
+
+def test_iqm_sample_job_rejects_unsupported_kind():
+    sampler = OceanSampler(mock=True)
+    job = miner_pb2.Job(
+        job_id=b"iqm-1",
+        kind=miner_pb2.IQM_SAMPLE,
+        deadline_ms=int(time.time() * 1000) + 60_000,
+    )
+    msgs = handle_job(job, sampler, session_nodes=[], session_edges=[])
+    assert [m.WhichOneof("msg") for m in msgs] == ["reject", "job_request"]
+    assert msgs[0].reject.reason == miner_pb2.UNSUPPORTED_KIND
+    assert msgs[1].job_request.credits == 1
+    sampler.close()
