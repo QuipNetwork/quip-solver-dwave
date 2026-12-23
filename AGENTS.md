@@ -47,6 +47,15 @@ Configure, then a credit/job cycle, all on one thread reading the coordinator's 
 Jobs are handed to a `ThreadPoolExecutor` sized to the pipeline depth; every
 other message is handled inline.
 
+The miner speaks protocol version 3 (`quip_solver_core.session.PROTOCOL_VERSION`).
+A `Welcome` with any other version sends `Fatal` with exit code 64 and exits 64.
+Every `Configure` and every `ISING_SAMPLE` job runs `quip_solver_core.session.check_beta_ladder`
+against `FEATURES` (which omits `linear-schedule`): an invalid `Configure` sends `Fatal`
+with exit code 64 and exits 64, an invalid job rejects with `MALFORMED`, and valid values
+are ignored because the QPU anneal has no beta ladder (the `quip-dwave-qpp` postprocessor
+keeps its versioned policy's own `b0`/`b1`). Only the first `Configure` starts the session
+and sends `Ready`; a later `Configure` validates the beta ladder and changes nothing else.
+
 **The coordinator dispatches only against credits.** Granting them is how this
 miner says "I am participating" and withholding them is how it sits a round
 out. `Ready` says the session is established. Credits say the QPU is working.
