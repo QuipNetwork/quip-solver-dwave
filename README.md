@@ -1,6 +1,6 @@
 # quip-solver-dwave
 
-D-Wave (Ocean) QPU Ising miner for the [quip.network](https://gitlab.com/quip.network)
+D-Wave (Ocean) QPU Ising miner for the [quip.network](https://github.com/QuipNetwork)
 v0.3 mining protocol. Ships as a pip-installable Python package with a
 `quip-dwave-qa` console entry point.
 
@@ -38,7 +38,7 @@ same way.
 ### From source
 
 ```sh
-pip install "quip-solver-dwave @ git+https://gitlab.com/quip.network/quip-solver-dwave.git"
+pip install "quip-solver-dwave @ git+https://github.com/QuipNetwork/quip-solver-dwave.git"
 ```
 
 The `quip_solver_core` SDK dependency installs from a published PyPI wheel on

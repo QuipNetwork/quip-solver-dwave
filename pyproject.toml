@@ -35,7 +35,7 @@ dev = ["pytest", "pytest-asyncio", "hypothesis", "matplotlib>=3.9,<4"]
 quip-dwave-qa = "quip_solver_dwave.cli:main"
 
 [project.urls]
-Repository = "https://gitlab.com/quip.network/quip-solver-dwave"
+Repository = "https://github.com/QuipNetwork/quip-solver-dwave"
 
 [tool.setuptools.packages.find]
 include = ["quip_solver_dwave*"]
