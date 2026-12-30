@@ -1,0 +1,307 @@
+# Tests, the wheel, the macOS miner binary, and GitHub Releases.
+# Translated from .gitlab-ci.yml. Linux arm64 runs the same Python suite as amd64.
+# The wheel is pure Python, built once on Linux amd64.
+name: CI
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["*"]
+
+permissions: {}
+
+concurrency:
+  group: ci-quip-solver-dwave-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    name: test-linux-amd64
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux, amd64, docker]
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    container:
+      image: python:3.12-slim
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test
+        run: |
+          set -euo pipefail
+          python -m pip install -q --upgrade pip
+          python -m pip install -e ".[dev]"
+          pytest quip_solver_dwave/tests -v
+
+  test-arm64:
+    name: test-linux-arm64
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux, arm64, docker]
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    container:
+      image: python:3.12-slim
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test
+        run: |
+          set -euo pipefail
+          python -m pip install -q --upgrade pip
+          python -m pip install -e ".[dev]"
+          pytest quip_solver_dwave/tests -v
+
+  conformance:
+    name: conformance
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux, amd64, docker]
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    container:
+      image: rust:1.97.1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Python
+        run: |
+          set -euo pipefail
+          apt-get update -qq
+          apt-get install -y --no-install-recommends python3 python3-venv python3-pip
+          python3 -m venv /opt/venv
+          /opt/venv/bin/pip install -q -e ".[dev]"
+
+      - name: Conformance and family postprocess
+        run: |
+          set -euo pipefail
+          cargo install --locked quip-solver-conformance --version 0.0.18
+          QUIP_SOLVER_DRIVE="${CARGO_HOME}/bin/quip-solver-drive" /opt/venv/bin/pytest quip_solver_dwave/tests/test_conformance.py -v
+          cargo build --manifest-path crates/qpp/Cargo.toml --locked --release
+          QUIP_DWAVE_QPP="${PWD}/crates/qpp/target/release/quip-dwave-qpp" /opt/venv/bin/pytest quip_solver_dwave/tests/test_family_postprocess.py -v
+
+  qpp:
+    name: qpp
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux, amd64, docker]
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    container:
+      image: rust:1.97.1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Python tools
+        run: |
+          set -euo pipefail
+          apt-get update -qq
+          apt-get install -y --no-install-recommends python3 python3-numpy python3-pytest
+          rustup component add clippy
+
+      - name: Lint, test, and Python round trip
+        run: |
+          set -euo pipefail
+          cargo clippy --manifest-path crates/qpp/Cargo.toml --locked --all-targets -- -D warnings
+          cargo test --manifest-path crates/qpp/Cargo.toml --locked
+          cargo build --manifest-path crates/qpp/Cargo.toml --locked --release
+          QUIP_DWAVE_QPP="${PWD}/crates/qpp/target/release/quip-dwave-qpp" python3 -m pytest -p no:cacheprovider quip_solver_dwave/tests/test_qpp.py -v
+
+  build-wheel:
+    name: build-wheel
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux, amd64, docker]
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: write
+    container:
+      image: python:3.12-slim
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the wheel
+        run: |
+          set -euo pipefail
+          python -m pip install -q --upgrade pip
+          python -m pip install -q build
+          python -m build --wheel
+          ls -l dist/
+
+      - name: Upload the wheel
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wheel
+          path: dist/*.whl
+          if-no-files-found: error
+
+  macos-changes:
+    name: macos path filter
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # Tags and workflow_dispatch always build. A pull request builds when
+      # the freezer or this workflow changes, which is the GitLab rule.
+      - name: Decide whether the macOS runner should build
+        id: gate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          run_job=false
+          if [ "$REF_TYPE" = "tag" ] || [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            run_job=true
+          elif [ "$EVENT_NAME" = "pull_request" ]; then
+            git fetch --no-tags --depth=1 origin "$BASE_REF"
+            if grep -Eq '^(pyinstaller/|\.github/workflows/ci\.yml|\.gitlab-ci\.yml)' < <(git diff --name-only "FETCH_HEAD...HEAD"); then
+              run_job=true
+            fi
+          fi
+          echo "run=${run_job}" >> "$GITHUB_OUTPUT"
+
+  build-macos-arm64:
+    name: build-macos-arm64
+    needs: [macos-changes]
+    if: >-
+      always() &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository) &&
+      needs.macos-changes.result == 'success' &&
+      needs.macos-changes.outputs.run == 'true'
+    runs-on: [self-hosted, macOS, arm64]
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.10"
+          python-version: "3.12"
+          enable-cache: false
+
+      - name: Test and freeze the miner
+        run: |
+          set -euo pipefail
+          uv venv --python 3.12 .venv
+          # shellcheck disable=SC1091
+          . .venv/bin/activate
+          uv pip install -q ".[dev]" pyinstaller
+          pytest quip_solver_dwave/tests -q
+          pyinstaller --clean --noconfirm --distpath dist --workpath .pyi-build pyinstaller/quip-dwave-qa.spec
+          mv dist/quip-dwave-qa dist/quip-dwave-qa-darwin-arm64
+          ./dist/quip-dwave-qa-darwin-arm64 --version
+          ./dist/quip-dwave-qa-darwin-arm64 --capabilities
+          QUIP_DWAVE_MOCK=1 ./dist/quip-dwave-qa-darwin-arm64 --check
+          otool -L dist/quip-dwave-qa-darwin-arm64 | tail -n +2
+          if grep -qE '/opt/homebrew|/usr/local|/\.local/share/uv' < <(otool -L dist/quip-dwave-qa-darwin-arm64); then
+            echo "binary links a Homebrew or uv-managed library" >&2
+            exit 1
+          fi
+
+      - name: Upload the binary
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-arm64
+          path: dist/quip-dwave-qa-darwin-arm64
+          if-no-files-found: error
+
+  release:
+    name: release
+    needs: [test, test-arm64, conformance, qpp, build-wheel, build-macos-arm64]
+    if: >-
+      always() &&
+      github.ref_type == 'tag' &&
+      needs.test.result == 'success' &&
+      needs.test-arm64.result == 'success' &&
+      needs.conformance.result == 'success' &&
+      needs.qpp.result == 'success' &&
+      needs.build-wheel.result == 'success' &&
+      needs.build-macos-arm64.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Download the wheel
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wheel
+          path: dist
+
+      - name: Download the macOS binary
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos-arm64
+          path: dist
+
+      - name: Require both release files
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          wheels=(dist/*.whl)
+          if [ "${#wheels[@]}" -ne 1 ] || [ ! -f dist/quip-dwave-qa-darwin-arm64 ]; then
+            echo "the wheel or the macOS binary is missing" >&2
+            find dist -type f >&2
+            exit 1
+          fi
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
+        with:
+          name: quip-solver-dwave ${{ github.ref_name }}
+          files: |
+            dist/*.whl
+            dist/quip-dwave-qa-darwin-arm64
+          fail_on_unmatched_files: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
