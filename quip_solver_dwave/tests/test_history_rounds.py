@@ -204,6 +204,19 @@ def test_a_recorder_write_failure_is_logged_and_swallowed(caplog):
     assert len(warnings) == 1  # rate-limited: the second failure is silent
 
 
+def test_the_first_write_failure_is_logged_on_a_machine_that_just_booted(caplog, monkeypatch):
+    class Broken(HistoryStore):
+        def record_job(self, sample, round_start_ts):
+            raise RuntimeError("disk full")
+
+    monkeypatch.setattr("quip_solver_dwave.history.time.monotonic", lambda: 20.0)
+    rec = HistoryRecorder(Broken(":memory:"))
+    with caplog.at_level(logging.WARNING):
+        rec.record_job(_sample(5, T0))
+        rec.flush()
+    assert len([r for r in caplog.records if "history" in r.getMessage()]) == 1
+
+
 def test_close_is_idempotent_and_drains_queued_writes():
     rec = HistoryRecorder(HistoryStore(":memory:"))
     rec.round_boundary(1, T0, joined=True, reason="budget", expected_jobs=None)
