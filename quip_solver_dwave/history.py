@@ -552,7 +552,9 @@ class HistoryRecorder:
         # Job generation -> round start, kept for the last few rounds so a
         # result that lands after its boundary still finds its row.
         self._round_starts: Dict[int, int] = {}
-        self._warned_at = 0.0
+        # Not 0.0: time.monotonic() can count from boot, so on a machine up for
+        # less than the interval the first warning would be dropped.
+        self._warned_at = float("-inf")
         self._closed = False
         self._io = ThreadPoolExecutor(max_workers=1, thread_name_prefix="dwave-history")
 
